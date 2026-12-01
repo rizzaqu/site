@@ -3204,6 +3204,11 @@
         let activeFrontGuideFormula = 'formula1';
         let activeFaqSubtab = 'where';
         let activeFeatureBenchmarkGender = 'men';
+        const frontClassicNoteParameterIds = [
+            1, 2, 3, 5, 6, 37, 30, 8, 4, 9, 15, 35, 10, 24, 32,
+            13, 14, 16, 7, 17, 18, 33, 19, 20, 23, 43, 44, 45, 31,
+            34, 21, 22, 25, 26, 27, 28, 29
+        ];
         const noteLists = {
             front: [
                 '1. ESR –',
@@ -3577,6 +3582,24 @@
 
         function setGender(gender) {
             currentGender = gender;
+            pdfParameters.forEach(parameter => {
+                if (!parameter.genderDependent
+                    || parseMeasurementValue(measurementInputs.front[parameter.id]) === null) return;
+                selectedTiers[parameter.id] = findMeasurementTier(
+                    parameter,
+                    'front',
+                    measurementInputs.front[parameter.id]
+                );
+            });
+            profileParameters.forEach(parameter => {
+                if (!parameter.genderDependent
+                    || parseMeasurementValue(measurementInputs.profile[parameter.id]) === null) return;
+                selectedProfileTiers[parameter.id] = findMeasurementTier(
+                    parameter,
+                    'profile',
+                    measurementInputs.profile[parameter.id]
+                );
+            });
             applyGenderButtonTheme();
             updateOverallGenderButtons();
             render();
@@ -3759,7 +3782,9 @@
             },
             { 
                 id: 34, name: "30. Mouth : Chin", category: "jaw",
-                labels: ["0.95 - 1.05","0.90 - 0.95 ; 1.05 - 1.10","0.85 - 0.90 ; 1.10 - 1.15","0.80 - 0.85 ; 1.15 - 1.20","0.75 - 0.80 ; 1.20 - 1.25","0.70 - 0.75 ; 1.25 - 1.30","<0.70 ; >1.30"],
+                genderDependent: true,
+                labelsMale: ["0.95 - 1.05","0.90 - 0.95 ; 1.05 - 1.10","0.85 - 0.90 ; 1.10 - 1.15","0.80 - 0.85 ; 1.15 - 1.20","0.75 - 0.80 ; 1.20 - 1.25","0.70 - 0.75 ; 1.25 - 1.30","<0.70 ; >1.30"],
+                labelsFemale: ["1.00 - 1.10","0.95 - 1.00 ; 1.10 - 1.15","0.90 - 0.95 ; 1.15 - 1.20","0.85 - 0.90 ; 1.20 - 1.25","0.80 - 0.85 ; 1.25 - 1.30","0.75 - 0.80 ; 1.30 - 1.35","<0.75 ; >1.35"],
                 scores: [6.25, 3.88, 1.94, 0.97, -1.94, -3.88, -6.25]
             },
             { 
@@ -4514,6 +4539,7 @@
             const rawInput = String(rawValue).trim();
             const hasPercentSuffix = /%\s*$/.test(rawInput);
             const input = (hasPercentSuffix ? rawInput.replace(/%\s*$/, '').trim() : rawInput)
+                .replace(/\s*°\s*$/, '')
                 .replace(',', '.');
             if (!input) return null;
             let value = Number(input);
@@ -4584,7 +4610,7 @@
         }
 
         function parseMeasurementValue(rawValue) {
-            const value = String(rawValue ?? '').trim().replace(',', '.');
+            const value = String(rawValue ?? '').trim().replace(/\s*°\s*$/, '').replace(',', '.');
             if (!value) return null;
             const parsed = Number(value);
             return Number.isFinite(parsed) ? parsed : null;
@@ -5939,12 +5965,7 @@
                     if (input) input.value = value;
                     return;
                 }
-                const classicParameterIds = [
-                    1, 2, 3, 5, 6, 7, 30, 8, 4, 9, 15, 35, 10, 24, 32,
-                    13, 14, 16, 7, 17, 18, 33, 19, 20, 23, 43, 44, 45, 31,
-                    34, 21, 22, 25, 36, 27, 28, 29
-                ];
-                const parameterId = classicParameterIds[number - 1];
+                const parameterId = frontClassicNoteParameterIds[number - 1];
                 if (!parameterId) return;
                 const parameter = pdfParameters.find(item => item.id === parameterId);
                 if (!parameter) return;
@@ -5972,7 +5993,7 @@
                 noteSyncedMeasurementValues.front.classic[parameterId] = value;
 
                 const tierIndex = findMeasurementTier(parameter, 'front', value);
-                if (tierIndex !== null) selectedTiers[parameterId] = tierIndex;
+                selectedTiers[parameterId] = tierIndex;
             });
 
             if (activeFrontFormula === 'classic') render();
@@ -6059,16 +6080,10 @@
                     value: row.slice(separatorIndex + 1).trim()
                 };
             };
-            const classicParameterIds = [
-                1, 2, 3, 5, 6, 7, 30, 8, 4, 9, 15, 35, 10, 24, 32,
-                13, 14, 16, 7, 17, 18, 33, 19, 20, 23, 43, 44, 45, 31,
-                34, 21, 22, 25, 36, 27, 28, 29
-            ];
-
             String(frontNotesByFormula.classic).split(/\r?\n/).forEach(row => {
                 const parsed = getValueRow(row);
                 if (!parsed || !parsed.value) return;
-                const parameterId = classicParameterIds[parsed.number - 1];
+                const parameterId = frontClassicNoteParameterIds[parsed.number - 1];
                 const parameter = pdfParameters.find(item => item.id === parameterId);
                 if (!parameter || parameterId === 15
                     || !supportsNumericMeasurement(parameter, getMeasurementLabels(parameter, 'front'))) return;
