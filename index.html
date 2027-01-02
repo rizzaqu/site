@@ -14506,18 +14506,26 @@
         function getPhotoMeasurementDraggedPoint(event, dragTarget) {
             const point = getPhotoMeasurementPoint(event);
             if (!point) return null;
-            let nextPoint = event.ctrlKey && dragTarget.anchor
+            const constrainedPoint = event.ctrlKey && dragTarget.anchor
                 ? constrainPhotoMeasurementLineAngle(point, dragTarget.anchor)
                 : point;
-            if (!dragTarget.snapPointToGuides) return nextPoint;
+            if (!dragTarget.snapPointToGuides) return constrainedPoint;
 
             const displayPoint = getPhotoMeasurementDisplayPointFromEvent(event);
             const rect = photoMeasurementOverlay.getBoundingClientRect();
-            if (!displayPoint || !rect.width) return nextPoint;
-            const guideSnapRadius = 4 * photoMeasurementCanvas.width / rect.width;
+            if (!displayPoint || !rect.width) return constrainedPoint;
+            const guideSnapRadius = 5 * photoMeasurementCanvas.width / rect.width;
             const landmarkSnapRadius = 18 * photoMeasurementCanvas.width / rect.width;
+            if (event.ctrlKey && dragTarget.anchor) {
+                return snapPhotoMeasurementPointToGuidesAtAngle(
+                    point,
+                    displayPoint,
+                    dragTarget.anchor,
+                    guideSnapRadius
+                );
+            }
             return snapPhotoMeasurementPoint(
-                nextPoint,
+                constrainedPoint,
                 displayPoint,
                 guideSnapRadius,
                 landmarkSnapRadius
@@ -15279,8 +15287,7 @@
                     getPhotoMeasurementDisplayPoint(intersection),
                     displayPoint
                 );
-                if (distance <= hitRadius
-                    && (!closestIntersection || distance < closestIntersection.distance)) {
+                if (!closestIntersection || distance < closestIntersection.distance) {
                     closestIntersection = { point: intersection, distance };
                 }
             });
@@ -23426,7 +23433,7 @@
             const rect = photoMeasurementOverlay.getBoundingClientRect();
             const hitTestScale = photoMeasurementCanvas.width / rect.width;
             const pointHitRadius = (event.pointerType === 'touch' ? 24 : 6) * hitTestScale;
-            const guideSnapRadius = 4 * photoMeasurementCanvas.width / rect.width;
+            const guideSnapRadius = 5 * photoMeasurementCanvas.width / rect.width;
             const landmarkSnapRadius = 18 * photoMeasurementCanvas.width / rect.width;
             const mode = getPhotoMeasurementKind();
             const nearestPoint = findNearestPhotoMeasurementPoint(displayPoint, pointHitRadius);
@@ -23590,7 +23597,7 @@
                 let point = getPhotoMeasurementPoint(event);
                 if (!displayPoint || !point) return;
                 const rect = photoMeasurementOverlay.getBoundingClientRect();
-                const guideSnapRadius = 4 * photoMeasurementCanvas.width / rect.width;
+                const guideSnapRadius = 5 * photoMeasurementCanvas.width / rect.width;
                 const landmarkSnapRadius = 18 * photoMeasurementCanvas.width / rect.width;
                 if (event.ctrlKey) {
                     point = snapPhotoMeasurementPointToGuidesAtAngle(
@@ -23642,7 +23649,7 @@
                     const displayPoint = getPhotoMeasurementDisplayPointFromEvent(event);
                     if (end && displayPoint) {
                         const rect = photoMeasurementOverlay.getBoundingClientRect();
-                        const guideSnapRadius = 4 * photoMeasurementCanvas.width / rect.width;
+                        const guideSnapRadius = 5 * photoMeasurementCanvas.width / rect.width;
                         const landmarkSnapRadius = 18 * photoMeasurementCanvas.width / rect.width;
                         if (event.ctrlKey) {
                             end = snapPhotoMeasurementPointToGuidesAtAngle(
