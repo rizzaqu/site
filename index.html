@@ -15241,6 +15241,53 @@
             };
         }
 
+        function snapPhotoMeasurementPointToGuidesAtAngle(point, displayPoint, anchor, hitRadius) {
+            const constrainedPoint = constrainPhotoMeasurementLineAngle(point, anchor);
+            const direction = {
+                x: constrainedPoint.x - anchor.x,
+                y: constrainedPoint.y - anchor.y
+            };
+            const nearbyGuides = getPhotoMeasurementGuidesAtPoint(point, hitRadius);
+            let closestIntersection = null;
+
+            nearbyGuides.forEach(guide => {
+                const segment = getPhotoMeasurementGuideSegment(
+                    guide,
+                    photoMeasurementCanvas.width,
+                    photoMeasurementCanvas.height
+                );
+                const guideDirection = {
+                    x: segment.end.x - segment.start.x,
+                    y: segment.end.y - segment.start.y
+                };
+                const cross = direction.x * guideDirection.y - direction.y * guideDirection.x;
+                if (Math.abs(cross) < 1e-8) return;
+
+                const between = {
+                    x: segment.start.x - anchor.x,
+                    y: segment.start.y - anchor.y
+                };
+                const amount = (between.x * guideDirection.y - between.y * guideDirection.x) / cross;
+                if (amount <= 0) return;
+                const intersection = {
+                    x: anchor.x + amount * direction.x,
+                    y: anchor.y + amount * direction.y
+                };
+                if (intersection.x < 0 || intersection.x > photoMeasurementCanvas.width
+                    || intersection.y < 0 || intersection.y > photoMeasurementCanvas.height) return;
+                const distance = distanceBetweenPoints(
+                    getPhotoMeasurementDisplayPoint(intersection),
+                    displayPoint
+                );
+                if (distance <= hitRadius
+                    && (!closestIntersection || distance < closestIntersection.distance)) {
+                    closestIntersection = { point: intersection, distance };
+                }
+            });
+
+            return closestIntersection?.point || constrainedPoint;
+        }
+
         function constrainPhotoMeasurementPoint(point, anchor) {
             if (photoMeasurementState.tool === 'width') point.y = anchor.y;
             if (photoMeasurementState.tool === 'height') point.x = anchor.x;
@@ -23545,18 +23592,23 @@
                 const rect = photoMeasurementOverlay.getBoundingClientRect();
                 const guideSnapRadius = 4 * photoMeasurementCanvas.width / rect.width;
                 const landmarkSnapRadius = 18 * photoMeasurementCanvas.width / rect.width;
-                if (event.ctrlKey
-                    && !getPhotoMeasurementGuidesAtPoint(point, guideSnapRadius).length) {
-                    point = constrainPhotoMeasurementLineAngle(point, drawDrag.start);
-                }
-                point = snapPhotoMeasurementPoint(
-                    point,
-                    displayPoint,
-                    guideSnapRadius,
-                    landmarkSnapRadius
-                );
-                if (!event.ctrlKey && drawDrag.mode.kind !== 'angle') {
-                    point = constrainPhotoMeasurementPoint(point, drawDrag.start);
+                if (event.ctrlKey) {
+                    point = snapPhotoMeasurementPointToGuidesAtAngle(
+                        point,
+                        displayPoint,
+                        drawDrag.start,
+                        guideSnapRadius
+                    );
+                } else {
+                    point = snapPhotoMeasurementPoint(
+                        point,
+                        displayPoint,
+                        guideSnapRadius,
+                        landmarkSnapRadius
+                    );
+                    if (drawDrag.mode.kind !== 'angle') {
+                        point = constrainPhotoMeasurementPoint(point, drawDrag.start);
+                    }
                 }
                 drawDrag.end = point;
                 drawPhotoMeasurement();
@@ -23592,18 +23644,23 @@
                         const rect = photoMeasurementOverlay.getBoundingClientRect();
                         const guideSnapRadius = 4 * photoMeasurementCanvas.width / rect.width;
                         const landmarkSnapRadius = 18 * photoMeasurementCanvas.width / rect.width;
-                        if (event.ctrlKey
-                            && !getPhotoMeasurementGuidesAtPoint(end, guideSnapRadius).length) {
-                            end = constrainPhotoMeasurementLineAngle(end, drawDrag.start);
-                        }
-                        end = snapPhotoMeasurementPoint(
-                            end,
-                            displayPoint,
-                            guideSnapRadius,
-                            landmarkSnapRadius
-                        );
-                        if (!event.ctrlKey && drawDrag.mode.kind !== 'angle') {
-                            end = constrainPhotoMeasurementPoint(end, drawDrag.start);
+                        if (event.ctrlKey) {
+                            end = snapPhotoMeasurementPointToGuidesAtAngle(
+                                end,
+                                displayPoint,
+                                drawDrag.start,
+                                guideSnapRadius
+                            );
+                        } else {
+                            end = snapPhotoMeasurementPoint(
+                                end,
+                                displayPoint,
+                                guideSnapRadius,
+                                landmarkSnapRadius
+                            );
+                            if (drawDrag.mode.kind !== 'angle') {
+                                end = constrainPhotoMeasurementPoint(end, drawDrag.start);
+                            }
                         }
                         const moved = Math.hypot(
                             event.clientX - drawDrag.clientX,
